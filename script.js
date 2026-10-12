@@ -20,7 +20,7 @@ const state = {
   weatherRequestSeq: 0
 };
 
-const APP_VERSION = "2026-10-09.2";
+const APP_VERSION = "2026-10-12.1";
 const SUPABASE_URL = "https://wqxbnwcdkobgeyhdmqup.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_WzfB8mJAOBXpeNWa34hBEQ_11QhCyqa";
 const REVENUE_API_URL = `${SUPABASE_URL}/functions/v1/revenue-api`;
@@ -289,7 +289,7 @@ async function signOut() {
   location.replace("https://soltnar.github.io/viruchki/");
 }
 
-function onQuickPeriodClick(event) {
+function onQuickPeriodClick(event, autoToday = true) {
   const button = event.target.closest("button[data-period]");
   if (!button) return;
   const today = isoToDate(getMoscowToday());
@@ -333,8 +333,25 @@ function onQuickPeriodClick(event) {
   document.querySelectorAll(".quick-periods button").forEach((item) => {
     item.classList.toggle("is-active", item === button);
   });
-  loadRevenueFromApi(true);
+  loadRevenueFromApi(autoToday);
 }
+
+let screenCalendarDay = getMoscowToday();
+window.refreshRevenueScreen = () => {
+  if (state.apiLoading || document.getElementById('app').classList.contains('is-hidden')) return;
+  screenCalendarDay = getMoscowToday();
+  const active = document.querySelector('.quick-periods button.is-active');
+  if (active) return onQuickPeriodClick({ target: active }, false);
+  els.apiDateFrom.value = els.dateFrom.value;
+  els.apiDateTo.value = els.dateTo.value;
+  return loadRevenueFromApi(false);
+};
+const refreshCalendarOnResume = () => {
+  if (document.hidden || screenCalendarDay === getMoscowToday()) return;
+  window.refreshRevenueScreen();
+};
+window.addEventListener('pageshow', refreshCalendarOnResume);
+document.addEventListener('visibilitychange', refreshCalendarOnResume);
 
 let filterDateLoadTimer = null;
 

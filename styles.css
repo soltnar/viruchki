@@ -1515,3 +1515,12 @@ dialog li { margin: 12px 0; line-height: 1.5; }
     display: none !important;
   }
 }
+/* Explicit desktop refresh and mobile pull-to-refresh feedback. */
+.revenue-refresh-icon { display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px; padding: 0; border: 1px solid #dbe4ed; border-radius: 12px; background: #fff; color: #087e75; cursor: pointer; }
+.revenue-refresh-icon:hover { background: #e6f5f1; }
+.revenue-refresh-icon[hidden] { display: none; }
+.revenue-refresh-icon.is-loading svg { animation: revenue-refresh-spin 1s linear infinite; }
+.revenue-pull-hint { display: none; text-align: center; padding: 12px; color: #087e75; font-size: 14px; }
+@keyframes revenue-refresh-spin { to { transform: rotate(360deg); } }
+@media (max-width: 700px) { .revenue-refresh-icon { display: none; } .revenue-pull-hint.is-visible { display: block; } }
+@media (prefers-reduced-motion: reduce) { .revenue-refresh-icon.is-loading svg { animation: none; } }

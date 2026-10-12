@@ -1,5 +1,5 @@
 (() => {
-  const buildVersion = '2026-10-09.2';
+  const buildVersion = '2026-10-12.1';
   let versionCheckRunning = false;
   const checkVersion = async () => {
     if (versionCheckRunning || !navigator.onLine || location.search.includes('code=') || location.hash.includes('access_token')) return;
@@ -104,6 +104,55 @@
   window.addEventListener('afterprint', () => syncLayout());
   syncLayout();
   const status = document.getElementById('apiStatus');
+  const sourceRefresh = document.getElementById('refreshApiData');
+  const refreshIcon = document.createElement('button');
+  refreshIcon.type = 'button';
+  refreshIcon.className = 'revenue-refresh-icon';
+  refreshIcon.title = 'Обновить данные';
+  refreshIcon.setAttribute('aria-label', refreshIcon.title);
+  refreshIcon.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M19 11a7 7 0 0 0-12-5L4 9m1 4a7 7 0 0 0 12 5l3-3"/></svg>';
+  document.getElementById('logout').before(refreshIcon);
+  const refreshSelected = () => {
+    if (sourceRefresh.disabled) return;
+    window.refreshRevenueScreen?.();
+  };
+  refreshIcon.addEventListener('click', refreshSelected);
+  const pullHint = document.createElement('div');
+  pullHint.className = 'revenue-pull-hint';
+  pullHint.setAttribute('role', 'status');
+  app.prepend(pullHint);
+  let pullStart = null;
+  let pullDistance = 0;
+  app.addEventListener('touchstart', (event) => {
+    pullStart = mobile.matches && window.scrollY <= 0 && document.body.dataset.mobileView === 'revenue' &&
+      !sourceRefresh.disabled && event.touches.length === 1 &&
+      !event.target.closest('input, select, button, .mobile-picker') ? { x: event.touches[0].clientX, y: event.touches[0].clientY } : null;
+    pullDistance = 0;
+  }, { passive: true });
+  app.addEventListener('touchmove', (event) => {
+    if (!pullStart || event.touches.length !== 1) return;
+    const touch = event.touches[0];
+    if (Math.abs(touch.clientX - pullStart.x) > 45) { pullStart = null; pullHint.classList.remove('is-visible'); return; }
+    pullDistance = Math.max(0, touch.clientY - pullStart.y);
+    if (pullDistance > 12 && event.cancelable) event.preventDefault();
+    pullHint.classList.toggle('is-visible', pullDistance > 12);
+    pullHint.textContent = pullDistance >= 85 ? 'Отпустите, чтобы обновить выручку' : 'Потяните вниз для обновления';
+  }, { passive: false });
+  app.addEventListener('touchend', () => {
+    if (pullStart && pullDistance >= 85) refreshSelected();
+    pullStart = null;
+    if (!sourceRefresh.disabled) pullHint.classList.remove('is-visible');
+  });
+  app.addEventListener('touchcancel', () => { pullStart = null; pullHint.classList.remove('is-visible'); });
+  const syncRefreshControl = () => {
+    refreshIcon.hidden = false;
+    refreshIcon.disabled = sourceRefresh.disabled;
+    refreshIcon.classList.toggle('is-loading', sourceRefresh.disabled);
+    if (sourceRefresh.disabled) { pullHint.textContent = 'Обновляем выручку…'; }
+    else { pullHint.classList.remove('is-visible'); }
+  };
+  new MutationObserver(syncRefreshControl).observe(sourceRefresh, { attributes: true, attributeFilter: ['hidden', 'disabled'] });
+  syncRefreshControl();
   const syncRefresh = () => {
     document.getElementById('mobileRevenueStatus').textContent = status.textContent.trim();
   };

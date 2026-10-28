@@ -20,7 +20,7 @@ const state = {
   weatherRequestSeq: 0
 };
 
-const APP_VERSION = "2026-10-12.1";
+const APP_VERSION = "2026-10-28.1";
 const SUPABASE_URL = "https://wqxbnwcdkobgeyhdmqup.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_WzfB8mJAOBXpeNWa34hBEQ_11QhCyqa";
 const REVENUE_API_URL = `${SUPABASE_URL}/functions/v1/revenue-api`;
@@ -247,6 +247,7 @@ async function initAuth() {
 async function applySession(session) {
   const email = String(session?.user?.email || "").toLowerCase();
   if (!session) {
+    window.TelegramSettings?.configure(supabaseClient, false);
     els.authGate.classList.remove("is-hidden");
     els.app.classList.add("is-hidden");
     return;
@@ -254,6 +255,7 @@ async function applySession(session) {
   let access;
   try { access = await window.RevenueAccess.check(supabaseClient); }
   catch (error) {
+    window.TelegramSettings?.configure(supabaseClient, false);
     els.authStatus.textContent = error.message;
     els.authStatus.className = "api-status is-error";
     els.authGate.classList.remove("is-hidden");
@@ -261,6 +263,7 @@ async function applySession(session) {
     return;
   }
   document.getElementById("accessPanel").hidden = !access.admin;
+  window.TelegramSettings?.configure(supabaseClient, access.admin);
   state.canRefreshRevenue = Boolean(access.admin);
   els.refreshApiData.hidden = !access.admin;
   if (access.admin) window.RevenueAccess.loadList();

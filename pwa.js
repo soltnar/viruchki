@@ -1,5 +1,5 @@
 (() => {
-  const buildVersion = '2026-10-12.1';
+  const buildVersion = '2026-10-28.1';
   let versionCheckRunning = false;
   const checkVersion = async () => {
     if (versionCheckRunning || !navigator.onLine || location.search.includes('code=') || location.hash.includes('access_token')) return;
@@ -43,7 +43,7 @@
       button.setAttribute('aria-current', active ? 'page' : 'false');
     });
   };
-  showView('revenue');
+  showView(new URLSearchParams(location.search).get('section') === 'settings' ? 'settings' : 'revenue');
   nav.addEventListener('click', (event) => {
     const button = event.target.closest('[data-section]');
     if (!button) return;

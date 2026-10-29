@@ -143,7 +143,7 @@
       exclusionDetails.append(labelFor(name, check));
     });
     form.append(exclusionDetails, element('p', 'Рассылка включает только разрешённые сотруднику продажи. Настройки рассылки приложения «Персонала в день» управляются отдельно.', 'hint'));
-    const save = element('button', 'Сохранить сотрудника'); save.type = 'submit'; form.append(save);
+    const save = element('button', 'Сохранить сотрудника'); save.type = 'submit'; save.className = 'telegram-save-employee'; form.insertBefore(save, form.children[2] || null);
     form.addEventListener('submit', (event) => {
       event.preventDefault();
       mutate({ action: 'user', id: user.id, revision: user.revision, status: access.value,

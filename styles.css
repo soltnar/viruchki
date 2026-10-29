@@ -1542,3 +1542,8 @@ dialog li { margin: 12px 0; line-height: 1.5; }
 @keyframes revenue-refresh-spin { to { transform: rotate(360deg); } }
 @media (max-width: 700px) { .revenue-refresh-icon { display: none; } .revenue-pull-hint.is-visible { display: block; } }
 @media (prefers-reduced-motion: reduce) { .revenue-refresh-icon.is-loading svg { animation: none; } }
+
+/* Reachable employee save and explicit iOS button contrast. */
+.telegram-user-card .telegram-save-employee{position:sticky;top:8px;z-index:5;appearance:none;-webkit-appearance:none;background:var(--accent,#087f76);color:#fff;border:0;min-height:44px;box-shadow:0 4px 12px #00000012}
+.telegram-time-form button[type=submit]{appearance:none;-webkit-appearance:none;background:var(--accent,#087f76);color:#fff;border:0;min-height:44px}
+@media(max-width:700px){.telegram-user-card .telegram-save-employee{top:6px;font-size:16px}.telegram-user-card{gap:12px}.telegram-user-card p.hint{font-size:13px;line-height:1.5}.telegram-settings-content{min-width:0}}

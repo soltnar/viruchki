@@ -5,6 +5,7 @@
   const status = document.getElementById('telegramSettingsStatus');
   const api = 'https://viruchki.ilgp.ru/api/telegram-settings';
   let client, admin = false, data, catalog, selectedId, busy = false, generation = 0;
+  let directorySequence = 0;
   const element = (tag, text, className) => {
     const node = document.createElement(tag);
     if (text !== undefined) node.textContent = text;
@@ -50,7 +51,43 @@
     } catch (error) { if (currentGeneration === generation) status.textContent = error.message; }
     finally { busy = false; content.inert = false; }
   };
-  const userLabel = (user) => `${[user.firstName, user.lastName].filter(Boolean).join(' ') || user.username || 'Сотрудник'} · ${user.id}`;
+  const userName = (user) => user.displayName || [user.firstName, user.lastName].filter(Boolean).join(' ') || user.username || 'Сотрудник';
+  const userLabel = (user) => `${userName(user)} · ${user.id}`;
+  const directory = element('dialog', undefined, 'telegram-user-dialog');
+  directory.setAttribute('aria-label', 'Выберите сотрудника Telegram');
+  const directoryHeader = element('div', undefined, 'telegram-toolbar');
+  directoryHeader.append(element('h3', 'Выберите сотрудника'), button('Закрыть', () => directory.close()));
+  const directoryStatus = element('p', undefined, 'hint'); directoryStatus.setAttribute('role', 'status');
+  const search = element('input'); search.type = 'search'; search.placeholder = 'Найти по имени или Telegram'; search.setAttribute('aria-label', 'Поиск сотрудника');
+  const directoryList = element('div', undefined, 'telegram-directory-list');
+  directory.append(directoryHeader, directoryStatus, search, directoryList); panel.append(directory);
+  const statuses = { pending: 'Ожидает решения', approved: 'Доступ разрешён', rejected: 'Заявка отклонена', revoked: 'Доступ отключён' };
+  function renderDirectory() {
+    directoryList.replaceChildren();
+    const query = search.value.trim().toLocaleLowerCase('ru');
+    const users = (data?.users || []).filter((user) => `${userLabel(user)} ${user.username || ''}`.toLocaleLowerCase('ru').includes(query));
+    for (const user of users) {
+      const choice = button('', () => { selectedId = user.id; directory.close(); render(); status.textContent = ''; });
+      choice.classList.add('telegram-user-choice');
+      choice.append(element('strong', userName(user)), element('span', `${user.id} · ${statuses[user.status] || user.status}`, 'hint'));
+      directoryList.append(choice);
+    }
+    if (!users.length) directoryList.append(element('p', query ? 'Сотрудник не найден.' : 'Пока нет заявок. Попросите сотрудника открыть @ilgp_bot и нажать /start.', 'hint'));
+  }
+  search.addEventListener('input', renderDirectory);
+  async function openDirectory() {
+    if (!admin || busy) return;
+    const epoch = generation, sequence = ++directorySequence;
+    directoryList.replaceChildren(); search.value = '';
+    directoryStatus.textContent = 'Обновляем список сотрудников…';
+    directory.showModal();
+    try {
+      const snapshot = await request();
+      if (!admin || generation !== epoch || sequence !== directorySequence || !directory.open) return;
+      data = snapshot;
+      renderDirectory(); directoryStatus.textContent = `Список обновлён · сотрудников: ${data.users.length}. ID подставится автоматически.`;
+    } catch (error) { if (generation === epoch && sequence === directorySequence && directory.open) directoryStatus.textContent = error.message; }
+  }
   function render() {
     content.replaceChildren();
     if (!data || !catalog) return;
@@ -64,12 +101,15 @@
     content.append(timeForm, element('p', 'Изменение времени не повторяет уже отправленные отчёты за сегодня.', 'hint'));
     const toolbar = element('div', undefined, 'telegram-toolbar');
     const pending = data.users.filter((user) => user.status === 'pending').length;
-    toolbar.append(element('strong', `Сотрудники: ${data.users.length} · заявок: ${pending}`), button('Обновить список', load));
+    toolbar.append(element('strong', `Сотрудники: ${data.users.length} · заявок: ${pending}`));
     content.append(toolbar);
-    const picker = select(data.users.map((user) => [String(user.id), `${user.status === 'pending' ? '⏳ ' : ''}${userLabel(user)}`]), String(selectedId || data.users[0]?.id || ''));
-    selectedId = Number(picker.value) || null;
-    picker.addEventListener('change', () => { selectedId = Number(picker.value); render(); });
-    if (data.users.length) content.append(labelFor('Сотрудник', picker));
+    if (!data.users.some((user) => user.id === selectedId)) selectedId = data.users[0]?.id || null;
+    const selected = data.users.find((user) => user.id === selectedId);
+    const picker = button(selected ? `${userName(selected)} ▾` : 'Выбрать сотрудника ▾', openDirectory);
+    picker.classList.add('telegram-user-open'); picker.setAttribute('aria-label', 'Выбрать сотрудника');
+    content.append(element('p', 'Выберите сотрудника из заявок бота. Telegram ID подставляется автоматически.', 'hint'), picker);
+    const manual = element('details');
+    manual.append(element('summary', 'Нет в списке? Добавить вручную по ID'));
     const addForm = element('form', undefined, 'telegram-time-form');
     const newId = element('input'); newId.type = 'text'; newId.inputMode = 'numeric'; newId.pattern = '[0-9]+'; newId.required = true; newId.placeholder = 'Telegram ID';
     const add = element('button', 'Добавить по ID', 'secondary-button'); add.type = 'submit';
@@ -84,11 +124,13 @@
       });
       selectedId = id; render(); status.textContent = 'Выберите права и сохраните карточку. Сотрудник должен открыть бота и нажать /start.';
     });
-    content.append(addForm);
+    manual.append(addForm); content.append(manual);
     const user = data.users.find((entry) => entry.id === selectedId);
     if (!user) return;
     const form = element('form', undefined, 'telegram-user-card');
-    form.append(element('h3', userLabel(user)), element('p', user.username ? `@${user.username}` : 'Без имени пользователя Telegram', 'hint'));
+    form.append(element('h3', userName(user)), element('p', `Telegram ID: ${user.id} · ${user.username ? `@${user.username}` : 'без username'}`, 'hint'));
+    const name = element('input'); name.type = 'text'; name.maxLength = 120; name.value = user.displayName || ''; name.placeholder = userName(user); name.autocomplete = 'off';
+    form.append(labelFor('Имя для удобства', name), element('p', 'Можно указать своё название сотрудника. Его имя в Telegram не изменится. Пустое поле возвращает имя из Telegram.', 'hint'));
     const access = select([['pending', 'Ожидает решения'], ['approved', 'Доступ к боту разрешён'], ['rejected', 'Заявка отклонена'], ['revoked', 'Доступ отключён']], user.status);
     access.disabled = user.admin;
     form.append(labelFor('Статус доступа к боту', access));
@@ -147,6 +189,7 @@
     form.addEventListener('submit', (event) => {
       event.preventDefault();
       mutate({ action: 'user', id: user.id, revision: user.revision, status: access.value,
+        displayName: name.value,
         salesAccess: { mode: mode.value, restaurants: [...selectedRestaurants], warehouseIds: [...selectedWarehouses] },
         mailing: { enabled: mailing.checked, kind: kind.value, excludedRestaurants: [...exclusions] },
       });
@@ -169,11 +212,14 @@
       }
     } finally { busy = false; }
   }
-  details.addEventListener('toggle', () => { if (details.open && admin && !data) load(); });
+  details.addEventListener('toggle', () => { if (details.open && admin) load(); });
+  new MutationObserver(() => {
+    if (document.body.dataset.mobileView === 'settings' && details.open && admin) load();
+  }).observe(document.body, { attributes: true, attributeFilter: ['data-mobile-view'] });
   window.TelegramSettings = {
     configure(authClient, isAdmin) {
       client = authClient; admin = Boolean(isAdmin); panel.hidden = !admin;
-      if (!admin) { generation++; data = catalog = undefined; selectedId = null; content.replaceChildren(); status.textContent = ''; details.open = false; }
+      if (!admin) { generation++; directorySequence++; directory.close(); directoryList.replaceChildren(); data = catalog = undefined; selectedId = null; content.replaceChildren(); status.textContent = ''; details.open = false; }
       else if (details.open) load();
     },
   };

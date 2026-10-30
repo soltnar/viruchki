@@ -50,6 +50,7 @@ export function settingsSnapshot(state, adminIds, defaultTime) {
     newUserRevision: userRevision({ users: {}, mailing: {} }, 0),
     users: Object.values(state.users || {}).map((record) => ({
       id: Number(record.id), firstName: record.firstName || "", lastName: record.lastName || "",
+      displayName: record.displayName || "",
       username: record.username || "", status: adminIds.has(Number(record.id)) ? "approved" : record.status,
       admin: adminIds.has(Number(record.id)),
       salesAccess: record.salesAccess || closedSalesAccess(),
@@ -69,6 +70,10 @@ export function applySettingsUpdate(state, body, adminIds, actor) {
     const id = Number(body.id);
     if (!Number.isSafeInteger(id) || id <= 0) fail(400, "Проверьте Telegram ID");
     if (body.revision !== userRevision(state, id)) fail(409, "Карточка уже изменилась. Обновите список и повторите");
+    if (body.displayName !== undefined && (typeof body.displayName !== "string" ||
+        body.displayName.trim().length > 120 || /[\r\n\x00-\x1f]/.test(body.displayName))) {
+      fail(400, "Имя должно быть одной строкой, не более 120 символов");
+    }
     if (!["approved", "pending", "rejected", "revoked"].includes(body.status)) fail(400, "Проверьте статус доступа");
     const scope = body.salesAccess;
     if (!scope || !["all", "limited"].includes(scope.mode)) fail(400, "Проверьте доступ к продажам");
@@ -88,6 +93,7 @@ export function applySettingsUpdate(state, body, adminIds, actor) {
     state.mailing.users ||= {};
     state.users[id] = {
       ...state.users[id], id, status, salesAccess,
+      ...(body.displayName === undefined ? {} : { displayName: body.displayName.trim() }),
       decidedAt: new Date().toISOString(), decidedBy: actor,
     };
     state.mailing.users[id] = { ...state.mailing.users[id], enabled: mailing.enabled, kind: mailing.kind, excludedRestaurants };

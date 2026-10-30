@@ -1525,6 +1525,15 @@ dialog li { margin: 12px 0; line-height: 1.5; }
 #telegramSettingsContent select { width: 100%; max-width: 100%; }
 .telegram-time-form, .telegram-toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
 .telegram-toolbar { align-items: center; justify-content: space-between; }
+.telegram-user-open { width: 100%; text-align: left; min-height: 48px; }
+.telegram-user-dialog { width: min(560px, calc(100vw - 32px)); max-height: 85dvh; padding: 20px; border: 1px solid var(--line); border-radius: 16px; overflow: auto; }
+.telegram-user-dialog::backdrop { background: #102b3b88; }
+.telegram-user-dialog h3 { margin: 0; }
+.telegram-user-dialog input[type="search"] { width: 100%; margin: 12px 0; }
+.telegram-directory-list { display: grid; gap: 10px; }
+.telegram-user-choice { display: grid; gap: 6px; text-align: left; padding: 14px; white-space: normal; }
+.telegram-user-choice strong, .telegram-user-choice span { overflow-wrap: anywhere; }
+.telegram-user-card input[type="text"] { width: 100%; box-sizing: border-box; }
 .telegram-time-form label { flex: 1 1 230px; }
 .telegram-user-card { display: grid; gap: 18px; padding: 20px; border: 1px solid var(--line); border-radius: 14px; }
 .telegram-user-card h3, .telegram-user-card p { margin: 0; }

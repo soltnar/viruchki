@@ -1065,7 +1065,7 @@ function mailingRecipients(state = readAccessState()) {
 }
 
 function displayUser(record) {
-  const name = [record.firstName, record.lastName].filter(Boolean).join(" ") || "Без имени";
+  const name = record.displayName || [record.firstName, record.lastName].filter(Boolean).join(" ") || "Без имени";
   const username = record.username ? `@${record.username}` : "без username";
   return `${name} (${username}, ID ${record.id})`;
 }

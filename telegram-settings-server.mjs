@@ -103,7 +103,7 @@ export function applySettingsUpdate(state, body, adminIds, actor) {
 
 export function createSettingsHandler({ supabaseUrl, serviceKey, readState, writeState, adminIds,
   defaultTime, catalog, onChange = () => {}, ownerEmail = "soltnar@gmail.com", fetchImpl = fetch }) {
-  const origins = new Set(["https://soltnar.github.io", "https://viruchki.ilgp.ru"]);
+  const origins = new Set(["https://soltnar.github.io", "https://viruchki.ilgp.ru", "https://ilgp.ru"]);
   return async (req, res) => {
     const origin = req.headers.origin;
     const headers = {

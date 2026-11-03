@@ -28,6 +28,9 @@ const autoReportTime = process.env.AUTO_REPORT_TIME || "09:00";
 const timeZone = process.env.TZ || "Europe/Moscow";
 const fontPath = findFont();
 const apiBase = `https://api.telegram.org/bot${token}`;
+const telegramGateway = process.env.TELEGRAM_API_GATEWAY_URL || '';
+const telegramUrl = (method) => telegramGateway ? `${telegramGateway}?method=${method}` : `${apiBase}/${method}`;
+const telegramHeaders = () => telegramGateway ? { apikey: serviceKey, authorization: `Bearer ${serviceKey}` } : {};
 const sessions = new Map();
 const stateFile = path.join(process.cwd(), ".telegram-bot-state.json");
 const accessFile = path.join(process.cwd(), ".telegram-access.json");
@@ -81,9 +84,9 @@ function findFont() {
 }
 
 async function telegram(method, payload = {}) {
-  const response = await fetch(`${apiBase}/${method}`, {
+  const response = await fetch(telegramUrl(method), {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { ...telegramHeaders(), "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
   const body = await response.json();
@@ -96,7 +99,7 @@ async function sendDocument(chatId, bytes, filename, caption) {
   form.set("chat_id", String(chatId));
   form.set("caption", caption);
   form.set("document", new Blob([bytes], { type: "application/pdf" }), filename);
-  const response = await fetch(`${apiBase}/sendDocument`, { method: "POST", body: form });
+  const response = await fetch(telegramUrl('sendDocument'), { method: "POST", headers: telegramHeaders(), body: form });
   const body = await response.json();
   if (!body.ok) throw new Error(`Telegram sendDocument: ${body.description || response.status}`);
 }
@@ -1843,11 +1846,19 @@ async function maybeSendAutomaticReport() {
 
 async function pollingLoop() {
   console.log(`Telegram revenue bot запущен. Разрешено сотрудников: ${allowedUsers.size}`);
-  await telegram("deleteWebhook", { drop_pending_updates: false });
-  await telegram("setMyCommands", {
-    commands: [{ command: "start", description: "Открыть главное меню" }],
-  });
-  await telegram("setChatMenuButton", { menu_button: { type: "commands" } });
+  while (!stopping) {
+    try {
+      await telegram("deleteWebhook", { drop_pending_updates: false });
+      await telegram("setMyCommands", {
+        commands: [{ command: "start", description: "Открыть главное меню" }],
+      });
+      await telegram("setChatMenuButton", { menu_button: { type: "commands" } });
+      break;
+    } catch (error) {
+      console.error("Инициализация Telegram:", error.message);
+      await new Promise((resolve) => setTimeout(resolve, 5000));
+    }
+  }
   while (!stopping) {
     try {
       const updates = await telegram("getUpdates", {

@@ -3,7 +3,7 @@
   const details = document.getElementById('telegramSettingsDetails');
   const content = document.getElementById('telegramSettingsContent');
   const status = document.getElementById('telegramSettingsStatus');
-  const api = 'https://viruchki.ilgp.ru/api/telegram-settings';
+  const api = 'https://ilgp.ru/revenue-bot/api/telegram-settings';
   let client, admin = false, data, catalog, selectedId, busy = false, generation = 0;
   let directorySequence = 0;
   const element = (tag, text, className) => {

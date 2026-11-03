@@ -1,0 +1,9 @@
+[Unit]
+Description=Encrypted isolated restaurant revenue bot backup
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/restaurant-revenue-backup
+UMask=0077
+TimeoutStartSec=10min

@@ -1,0 +1,14 @@
+[Unit]
+Description=Refresh restaurant revenue before daily Telegram report
+
+[Timer]
+OnCalendar=*-*-* 05:00:00 Europe/Moscow
+OnCalendar=*-*-* 05:20:00 Europe/Moscow
+OnCalendar=*-*-* 05:40:00 Europe/Moscow
+OnCalendar=*-*-* 06:00:00 Europe/Moscow
+Persistent=true
+AccuracySec=30s
+Unit=restaurant-revenue-refresh.service
+
+[Install]
+WantedBy=timers.target

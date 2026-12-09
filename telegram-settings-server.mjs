@@ -102,7 +102,7 @@ export function applySettingsUpdate(state, body, adminIds, actor) {
 }
 
 export function createSettingsHandler({ supabaseUrl, serviceKey, readState, writeState, adminIds,
-  defaultTime, catalog, onChange = () => {}, ownerEmail = "soltnar@gmail.com", fetchImpl = fetch }) {
+  defaultTime, catalog, resendJobs, onChange = () => {}, ownerEmail = "soltnar@gmail.com", fetchImpl = fetch }) {
   const origins = new Set(["https://soltnar.github.io", "https://viruchki.ilgp.ru", "https://ilgp.ru"]);
   return async (req, res) => {
     const origin = req.headers.origin;
@@ -134,6 +134,7 @@ export function createSettingsHandler({ supabaseUrl, serviceKey, readState, writ
         return send(403, { error: "Настройки Telegram доступны только владельцу" });
       }
       if (req.method === "GET") {
+        if (url.searchParams.get("action") === "resend-status") return send(200, { job: resendJobs?.status() || null });
         if (url.searchParams.get("action") === "catalog") return send(200, await catalog());
         return send(200, settingsSnapshot(readState(), adminIds, defaultTime));
       }
@@ -145,6 +146,10 @@ export function createSettingsHandler({ supabaseUrl, serviceKey, readState, writ
       let body;
       try { body = JSON.parse(raw); } catch { fail(400, "Некорректный запрос"); }
       if (!body || typeof body !== "object" || Array.isArray(body)) fail(400, "Некорректный запрос");
+      if (body.action === 'resend') {
+        if (!resendJobs) fail(503, 'Повторная отправка пока недоступна');
+        return send(202, { job: resendJobs.start(body.date, body.requestId) });
+      }
       const state = readState();
       applySettingsUpdate(state, { ...body, defaultTime }, adminIds, user.id);
       writeState(state);

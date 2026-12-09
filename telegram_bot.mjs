@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import PDFDocument from "pdfkit";
+import { createResendJobs, refreshForResend } from './revenue-resend.mjs';
 import { startSettingsServer, migrateTelegramSettings, closedSalesAccess, disabledMailing } from "./telegram-settings-server.mjs";
 
 const token = required("TELEGRAM_BOT_TOKEN");
@@ -1915,7 +1916,21 @@ if (process.argv.includes("--pdf-smoke") || process.argv.includes("--pdf-smoke-s
   fs.writeFileSync(target, await pdfBuffer(sample));
   console.log(target);
 } else {
+  const resendJobs = createResendJobs({
+    file: path.join(process.cwd(), '.manual-resend-job.json'),
+    refresh: date => refreshForResend({ date, supabaseUrl, serviceKey, backupDirectory: path.join(process.cwd(), 'manual-refresh-backups') }),
+    recipients: () => { loadApprovedUsers(); return mailingRecipients().filter(r => r.config.enabled && hasSalesAccess(r.id)).map(r => r.id); },
+    send: async (id, date) => {
+      loadApprovedUsers(); const config = mailingRecord(readAccessState(), id);
+      if (!config.enabled || !hasSalesAccess(id)) return false;
+      const data = await reportData({ from: date, to: date }, null, config.kind, config.excludedRestaurants, 'previous', id);
+      const bytes = await pdfBuffer(data);
+      await sendDocument(id, bytes, `revenue_${date}_corrected.pdf`, `Исправленный отчёт за ${formatDate(date)}\n${reportText(data).split('\n').slice(0, 7).join('\n')}`);
+      return true;
+    },
+  });
   const settingsServer = startSettingsServer({
+    resendJobs,
     supabaseUrl, serviceKey, readState: readAccessState, writeState: writeAccessState,
     adminIds: adminUsers, defaultTime: autoReportTime, catalog: settingsCatalog,
     onChange: () => { loadApprovedUsers(); sessions.clear(); },

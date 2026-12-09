@@ -91,6 +91,41 @@
   function render() {
     content.replaceChildren();
     if (!data || !catalog) return;
+    const resendForm = element('form', undefined, 'telegram-time-form');
+    const resendDate = element('input'); resendDate.type = 'date'; resendDate.required = true;
+    const moscowToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Moscow', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    const previous = new Date(`${moscowToday}T12:00:00Z`); previous.setUTCDate(previous.getUTCDate() - 1);
+    resendDate.value = resendDate.max = previous.toISOString().slice(0, 10);
+    const resendButton = element('button', 'Обновить и переотправить всем'); resendButton.type = 'submit';
+    const resendStatus = element('p', '', 'hint'); resendStatus.setAttribute('role', 'status');
+    resendForm.append(labelFor('Повторная отправка выручки за дату', resendDate), resendButton);
+    content.append(resendForm, resendStatus);
+    const epoch = generation;
+    const showJob = job => {
+      if (!admin || epoch !== generation || !resendStatus.isConnected) return;
+      const active = job && ['refreshing', 'sending'].includes(job.status);
+      resendButton.disabled = Boolean(active); resendDate.disabled = Boolean(active);
+      if (!job) return;
+      const counts = Object.values(job.deliveries || {}), sent = counts.filter(s => s === 'sent').length;
+      resendStatus.textContent = job.status === 'refreshing' ? `Обновляем данные Saby за ${job.date}…` :
+        job.status === 'sending' ? `Отправляем за ${job.date}: ${sent} из ${job.total}…` :
+        job.status === 'completed' ? `Готово за ${job.date}. Отправлено: ${sent}.` :
+        job.error || `Отправлено: ${sent}. Требуют проверки: ${counts.filter(s => ['review', 'sending'].includes(s)).length}. Не повторяйте отправку без проверки доставки.`;
+      if (active) setTimeout(pollJob, 3000);
+    };
+    const pollJob = async () => {
+      if (!admin || epoch !== generation || !resendStatus.isConnected) return;
+      try { showJob((await request(undefined, 'resend-status')).job); }
+      catch (error) { resendStatus.textContent = `${error.message}. Повторно откройте настройки для проверки статуса.`; }
+    };
+    resendForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (!window.confirm(`Обновить Saby за ${resendDate.value} и повторно отправить PDF всем включённым получателям выручки с их ограничениями?`)) return;
+      resendButton.disabled = true; resendStatus.textContent = 'Запускаем обновление…';
+      try { showJob((await request({ action: 'resend', date: resendDate.value, requestId: crypto.randomUUID() })).job); }
+      catch (error) { resendStatus.textContent = error.message; await pollJob(); }
+    });
+    pollJob();
     const timeForm = element('form', undefined, 'telegram-time-form');
     const time = element('input'); time.type = 'time'; time.required = true; time.value = data.time;
     const timeButton = element('button', 'Сохранить время'); timeButton.type = 'submit';

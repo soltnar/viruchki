@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {createResendJobs} from '../revenue-resend.mjs';
+const dir=fs.mkdtempSync(path.join(os.tmpdir(),'resend-test-'));
+let release;const gate=new Promise(r=>release=r);let refreshed=false,sends=0;
+const file=path.join(dir,'job.json');
+const jobs=createResendJobs({file,refresh:async()=>{await gate;refreshed=true;return 35;},recipients:()=>[1,2],send:async id=>{assert.ok(refreshed);sends++;if(id===2)throw Error('uncertain');return true;}});
+const id='test-request-000001';jobs.start('2026-12-08',id);jobs.start('2026-12-08',id);
+assert.throws(()=>jobs.start('2026-12-08','test-request-000002'),/выполняется/);assert.equal(sends,0);release();
+for(let i=0;i<100&&jobs.status().status!=='partial';i++)await new Promise(r=>setTimeout(r,10));
+assert.equal(sends,2);assert.equal(jobs.status().deliveries[1],'sent');assert.equal(jobs.status().deliveries[2],'review');jobs.start('2026-12-08',id);assert.equal(sends,2);
+const fail=createResendJobs({file:path.join(dir,'fail.json'),refresh:async()=>{throw Error('incomplete');},recipients:()=>[1],send:async()=>{throw Error('must not send');}});
+fail.start('2026-12-08','test-request-000003');for(let i=0;i<100&&fail.status().status!=='error';i++)await new Promise(r=>setTimeout(r,10));assert.equal(fail.status().status,'error');assert.deepEqual(fail.status().deliveries,{});
+fs.writeFileSync(path.join(dir,'interrupted.json'),JSON.stringify({status:'sending',deliveries:{1:'sending'}}));
+const interrupted=createResendJobs({file:path.join(dir,'interrupted.json')});assert.equal(interrupted.status().status,'interrupted');
+console.log('PASS: refresh before send, no send on refresh failure, duplicate/parallel prevention, uncertain delivery, interrupted restart');

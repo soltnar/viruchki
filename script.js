@@ -3083,6 +3083,9 @@ function splitRestaurantName(name) {
     if (/^Самурай,\s*(Гагарина,\s*35|Парк Швейцария)/i.test(group)) {
       group = "Самурай, Парк Швейцария";
     }
+    if (/^самурай гагарина 224[аa]$/.test(normalizeNameKey(group))) {
+      group = "Самурай, Гагарина, 224А";
+    }
   }
   else if (/^Детский центр Жюль Верн\b/i.test(original)) group = "Детский центр Жюль Верн";
   else {

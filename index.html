@@ -15,7 +15,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="./styles.css?v=20261029-2" />
+    <link rel="stylesheet" href="./styles.css?v=20261226-1" />
   </head>
   <body>
     <div class="bg-shape bg-shape-1"></div>
@@ -416,7 +416,12 @@
       </section>
     </main>
     <nav class="mobile-nav" aria-label="Разделы приложения" hidden>
-      <div class="sidebar-brand"><span>₽</span><strong>Выручка<small>Рестораны · Saby</small></strong></div>
+      <div class="sidebar-brand"><span aria-hidden="true">₽<svg class="holiday-hat" width="40" height="26" viewBox="0 0 40 26" fill="none">
+        <path d="M3 19C6 10 12 2 21 2Q30 2 36 14L31 16L25 12L29 20Z" fill="#ed4149"/>
+        <path d="M16 17Q23 13 23 7L29 20Z" fill="#b82138"/>
+        <rect x="1" y="16" width="30" height="8" rx="4" fill="#fff"/>
+        <circle cx="35" cy="16" r="4.5" fill="#fff"/>
+      </svg></span><strong>Выручка<small>Рестораны · Saby</small></strong></div>
       <button type="button" data-section="revenueSection">Выручка</button>
       <button type="button" data-section="compareSection">Сравнение</button>
       <button type="button" data-section="seasonalitySection">Аналитика</button>
@@ -439,6 +444,6 @@
     <script src="./telegram-settings.js?v=20261209-1"></script>
     <script src="./pwa.js?v=20261209-1"></script>
     <script src="./pdf-export.js?v=20261028-1"></script>
-    <script src="./script.js?v=20261225-1"></script>
+    <script src="./script.js?v=20261226-1"></script>
   </body>
 </html>

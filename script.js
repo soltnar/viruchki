@@ -339,6 +339,19 @@ function onQuickPeriodClick(event, autoToday = true) {
   loadRevenueFromApi(autoToday);
 }
 
+const holidayEnd = Date.parse("2027-01-16T00:00:00+03:00");
+function updateHolidayIcon() {
+  const active = Date.now() < holidayEnd;
+  document.querySelector(".sidebar-brand > span").classList.toggle("is-festive", active);
+}
+
+updateHolidayIcon();
+if (Date.now() < holidayEnd) {
+  setTimeout(updateHolidayIcon, holidayEnd - Date.now());
+  window.addEventListener("pageshow", updateHolidayIcon);
+  document.addEventListener("visibilitychange", updateHolidayIcon);
+}
+
 let screenCalendarDay = getMoscowToday();
 window.refreshRevenueScreen = () => {
   if (state.apiLoading || document.getElementById('app').classList.contains('is-hidden')) return;

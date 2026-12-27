@@ -30,6 +30,38 @@ export function migrateTelegramSettings(state, configuredIds, adminIds) {
   return true;
 }
 
+// Before merging the two historical group names, preserve exactly the columns
+// an existing restricted employee could read. The IDs below are the two
+// verified source warehouses, not new permissions. Future restaurant-level
+// selections from the unified catalog intentionally cover the entire restaurant.
+export function migrateGagarinaAccess(state) {
+  if (state.gagarinaGroupingVersion === 1) return false;
+  const kitchenAlias = "Самурай, Гагарина 224А";
+  const canonical = "Самурай, Гагарина, 224А";
+  for (const record of Object.values(state.users || {})) {
+    const scope = record.salesAccess;
+    if (scope?.mode !== "limited" || !Array.isArray(scope.restaurants)) continue;
+    const hasKitchen = scope.restaurants.includes(kitchenAlias);
+    const hasBar = scope.restaurants.includes(canonical);
+    if (!hasKitchen && !hasBar) continue;
+    scope.restaurants = scope.restaurants.filter(name => name !== kitchenAlias && name !== canonical);
+    if (hasKitchen && hasBar) {
+      scope.restaurants.push(canonical);
+    } else {
+      scope.warehouseIds = [...new Set([...(scope.warehouseIds || []), hasKitchen ? "1252266" : "1249916"])];
+    }
+  }
+  // A restaurant excluded from a mailing stays excluded after the names merge.
+  for (const mailing of Object.values(state.mailing?.users || {})) {
+    if (Array.isArray(mailing.excludedRestaurants)) {
+      mailing.excludedRestaurants = [...new Set(mailing.excludedRestaurants.map(name =>
+        name === kitchenAlias ? canonical : name))];
+    }
+  }
+  state.gagarinaGroupingVersion = 1;
+  return true;
+}
+
 function fail(status, message) {
   const error = new Error(message);
   error.status = status;

@@ -3,7 +3,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { once } from 'node:events';
-import { migrateTelegramSettings, createSettingsHandler, userRevision, settingsSnapshot,
+import { migrateTelegramSettings, migrateGagarinaAccess, createSettingsHandler, userRevision, settingsSnapshot,
   closedSalesAccess, disabledMailing } from '../telegram-settings-server.mjs';
 
 const admins = new Set([1]);
@@ -136,4 +136,53 @@ assert.deepEqual(state.mailing.users[777], disabledMailing());
 context.loadApprovedUsers(); assert.equal(context.allowedUsers.has(777), false);
 assert.equal(context.hasSalesAccess(777), false);
 assert.ok(messages.some(({ body }) => body.reply_markup?.inline_keyboard[0][0].url));
+// Exact warehouse names and figures from the December 26 report.
+vm.runInContext(['normalizeNameKey', 'splitRestaurantName', 'warehouseKind'].map(name => getFunction(name)).join('\n'), context);
+const aliasKitchen = 'Самурай, Гагарина 224А';
+const canonical = 'Самурай, Гагарина, 224А';
+const rawRows = [
+  { warehouse: aliasKitchen + ' (КУХНЯ)', warehouseId: '1252266', revenue: 426371.97, returns: 0 },
+  { warehouse: canonical + ' (БАР)', warehouseId: '1249916', revenue: 31878.28, returns: 0 },
+];
+const mergedRows = rawRows.map(row => ({ ...row, restaurant: context.splitRestaurantName(row.warehouse), kind: context.warehouseKind(row.warehouse) }));
+assert.equal(mergedRows[0].restaurant, canonical);
+assert.equal(mergedRows[1].restaurant, canonical);
+assert.equal(context.splitRestaurantName('Самурай, Гагарина 224A (БАР)'), canonical);
+assert.equal(context.splitRestaurantName('Самурай, Гагарина, 35 (КУХНЯ)'), 'Самурай, Парк Швейцария');
+assert.notEqual(context.splitRestaurantName('Самурай, Гагарина 224Б (КУХНЯ)'), canonical);
+const total = context.aggregate(mergedRows);
+assert.equal(total.restaurants.length, 1);
+assert.equal(Math.round(total.total * 100), 45825025);
+assert.equal(context.aggregate(mergedRows, canonical).restaurants.length, 2);
+assert.equal(Math.round(context.aggregate(mergedRows, null, 'kitchen').total * 100), 42637197);
+assert.equal(Math.round(context.aggregate(mergedRows, null, 'bar').total * 100), 3187828);
+
+const limited = (restaurants, warehouseIds = []) => ({ mode: 'limited', restaurants, warehouseIds });
+const legacy = {
+  users: {
+    101: { id: 101, status: 'approved', salesAccess: limited([aliasKitchen, 'Other']) },
+    102: { id: 102, status: 'approved', salesAccess: limited([canonical]) },
+    103: { id: 103, status: 'approved', salesAccess: limited([aliasKitchen, canonical]) },
+    104: { id: 104, status: 'approved', salesAccess: limited([], ['1252266']) },
+    105: { id: 105, status: 'approved', salesAccess: limited(['Other']) },
+    106: { id: 106, status: 'approved', salesAccess: { mode: 'all', restaurants: [], warehouseIds: [] } },
+  },
+  mailing: { users: { 101: { enabled: true, kind: 'all', excludedRestaurants: [aliasKitchen, canonical, 'Other'] } } }
+};
+assert.equal(migrateGagarinaAccess(legacy), true);
+assert.deepEqual(legacy.users[101].salesAccess, limited(['Other'], ['1252266']));
+assert.deepEqual(legacy.users[102].salesAccess, limited([], ['1249916']));
+assert.deepEqual(legacy.users[103].salesAccess, limited([canonical]));
+assert.deepEqual(legacy.users[104].salesAccess, limited([], ['1252266']));
+assert.deepEqual(legacy.users[105].salesAccess, limited(['Other']));
+assert.deepEqual(legacy.mailing.users[101].excludedRestaurants, [canonical, 'Other']);
+assert.equal(migrateGagarinaAccess(legacy), false);
+state = legacy;
+context.loadApprovedUsers();
+for (const [id, expected] of [[101, 42637197], [102, 3187828], [103, 45825025], [104, 42637197], [105, 0], [106, 45825025]]) {
+  assert.equal(Math.round(context.aggregate(mergedRows.filter(row => context.canViewRow(id, row))).total * 100), expected);
+}
+assert.equal(context.canViewRow(107, mergedRows[0]), false);
+assert.equal(context.canViewRow(1, mergedRows[0]), true);
+console.log('PASS: Gagarina grouping, exact total, warehouse filters, access migration, exclusion and idempotence');
 console.log('PASS: owner-only API, CORS, display name and backward compatibility, preservation, default deny, conflicts, warehouse comparison, pending request');

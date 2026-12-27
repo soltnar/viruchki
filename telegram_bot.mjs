@@ -3,7 +3,7 @@ import path from "node:path";
 import process from "node:process";
 import PDFDocument from "pdfkit";
 import { createResendJobs, refreshForResend } from './revenue-resend.mjs';
-import { startSettingsServer, migrateTelegramSettings, closedSalesAccess, disabledMailing } from "./telegram-settings-server.mjs";
+import { startSettingsServer, migrateTelegramSettings, migrateGagarinaAccess, closedSalesAccess, disabledMailing } from "./telegram-settings-server.mjs";
 
 const token = required("TELEGRAM_BOT_TOKEN");
 const supabaseUrl = required("SUPABASE_URL").replace(/\/$/, "");
@@ -596,6 +596,9 @@ function splitRestaurantName(name) {
     }
     if (/^Самурай,\s*(Гагарина,\s*35|Парк Швейцария)/i.test(group)) {
       group = "Самурай, Парк Швейцария";
+    }
+    if (/^самурай гагарина 224[аa]$/.test(normalizeNameKey(group))) {
+      group = "Самурай, Гагарина, 224А";
     }
   } else if (/^Детский центр Жюль Верн\b/i.test(original)) {
     group = "Детский центр Жюль Верн";
@@ -1879,7 +1882,9 @@ async function pollingLoop() {
 }
 
 const initialAccess = readAccessState();
-if (migrateTelegramSettings(initialAccess, configuredAllowedUsers, adminUsers)) writeAccessState(initialAccess);
+const settingsMigrated = migrateTelegramSettings(initialAccess, configuredAllowedUsers, adminUsers);
+const gagarinaMigrated = migrateGagarinaAccess(initialAccess);
+if (settingsMigrated || gagarinaMigrated) writeAccessState(initialAccess);
 loadApprovedUsers();
 
 if (process.argv.includes("--pdf-smoke") || process.argv.includes("--pdf-smoke-single")) {

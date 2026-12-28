@@ -1287,11 +1287,10 @@ function rememberAllowedUser(message) {
 }
 
 async function refreshData(chatId, period) {
-  if (!cronSecret) throw new Error("Для обновления не задан CRON_SECRET");
   const days = Math.round(
     (new Date(`${period.to}T12:00:00Z`) - new Date(`${period.from}T12:00:00Z`)) / 86_400_000,
   ) + 1;
-  if (days > 31) {
+  if (!Number.isInteger(days) || days < 1 || days > 31) {
     throw new Error("За одно обновление можно выбрать период не более 31 дня");
   }
   const periodText = period.from === period.to
@@ -1301,30 +1300,24 @@ async function refreshData(chatId, period) {
     chat_id: chatId,
     text: `Обновляю данные из Saby за ${periodText}…`,
   });
-  const response = await fetch(revenueApiUrl, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-cron-secret": cronSecret,
-      apikey: serviceKey,
-      authorization: `Bearer ${serviceKey}`,
-    },
-    body: JSON.stringify({ from: period.from, to: period.to }),
-  });
-  const body = await response.json();
-  if (!response.ok) throw new Error(body.error || `Ошибка обновления ${response.status}`);
+  let updatedRows = 0;
+  for (let offset = 0; offset < days; offset++) {
+    const date = new Date(Date.parse(`${period.from}T12:00:00Z`) + offset * 86_400_000).toISOString().slice(0, 10);
+    updatedRows += await refreshForResend({ date, supabaseUrl, serviceKey, backupDirectory: path.join(process.cwd(), "manual-refresh-backups") });
+  }
   const yesterday = periodPreset("yesterday");
   if (period.from === yesterday.from && period.to === yesterday.to) {
-    fs.writeFileSync(refreshStateFile, `${JSON.stringify({
+    fs.writeFileSync(`${refreshStateFile}.tmp`, `${JSON.stringify({
       date: period.from,
-      updatedRows: Number(body.updatedRows) || 0,
+      updatedRows,
       completedAt: new Date().toISOString(),
       source: "telegram",
     }, null, 2)}\n`, { mode: 0o600 });
+    fs.renameSync(`${refreshStateFile}.tmp`, refreshStateFile);
   }
   await telegram("sendMessage", {
     chat_id: chatId,
-    text: `✅ Данные за ${periodText} обновлены. Строк: ${body.updatedRows}.`,
+    text: `✅ Данные за ${periodText} обновлены. Строк: ${updatedRows}.`,
   });
 }
 

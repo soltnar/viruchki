@@ -1,11 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
+import { refreshForResend } from "./revenue-resend.mjs";
 
 const supabaseUrl = required("SUPABASE_URL").replace(/\/$/, "");
 const serviceKey = required("SUPABASE_SERVICE_ROLE_KEY");
-const cronSecret = required("CRON_SECRET");
-const revenueApiUrl =
-  process.env.REVENUE_API_URL || `${supabaseUrl}/functions/v1/revenue-api`;
 const stateFile = path.join(process.cwd(), ".last-revenue-refresh.json");
 
 function required(name) {
@@ -43,28 +41,15 @@ try {
 let lastError;
 for (let attempt = 1; attempt <= 4; attempt += 1) {
   try {
-    const response = await fetch(revenueApiUrl, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-cron-secret": cronSecret,
-        apikey: serviceKey,
-        authorization: `Bearer ${serviceKey}`,
-      },
-      body: JSON.stringify({ from: date, to: date }),
-      signal: AbortSignal.timeout(120_000),
-    });
-    const body = await response.json();
-    if (!response.ok) throw new Error(body.error || `HTTP ${response.status}`);
-    const updatedRows = Number(body.updatedRows) || 0;
-    if (!updatedRows) throw new Error("Saby вернул 0 строк");
+    const updatedRows = await refreshForResend({ date, supabaseUrl, serviceKey, backupDirectory: path.join(process.cwd(), "manual-refresh-backups") });
     const state = {
       date,
       updatedRows,
       completedAt: new Date().toISOString(),
       source: "vps-timer",
     };
-    fs.writeFileSync(stateFile, `${JSON.stringify(state, null, 2)}\n`, { mode: 0o600 });
+    fs.writeFileSync(`${stateFile}.tmp`, `${JSON.stringify(state, null, 2)}\n`, { mode: 0o600 });
+    fs.renameSync(`${stateFile}.tmp`, stateFile);
     console.log(`Обновлено ${updatedRows} строк за ${date}.`);
     process.exit(0);
   } catch (error) {
